@@ -1,5 +1,6 @@
-import type { ProviderConfig, TutorMessage } from "@/db/types";
+import type { AIProvider, ProviderConfig, TutorMessage } from "@/db/types";
 import type { TutorContext, TutorNodeContext } from "./ai-types";
+import { isAllowedProviderEndpoint } from "./provider-endpoints";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -39,10 +40,17 @@ export function buildSystemPrompt(mode: TutorMessage["mode"], context: TutorCont
   ].join("\n\n");
 }
 
-function normalizeEndpoint(endpoint: string | undefined, fallback: string) {
+function normalizeEndpoint(provider: AIProvider, endpoint: string | undefined, fallback: string) {
   const value = endpoint?.trim();
   if (!value) return fallback;
   if (!/^https?:\/\//i.test(value)) throw new Error("Endpoint URLs must start with http:// or https://");
+  if (!isAllowedProviderEndpoint(provider, value)) {
+    throw new Error(
+      provider === "OLLAMA"
+        ? "Ollama endpoints must point to localhost."
+        : `Custom endpoints are not allowed for ${provider}. Use the official API host.`,
+    );
+  }
   return value.replace(/\/+$/, "");
 }
 
@@ -54,7 +62,7 @@ export async function generateWithProvider(config: ProviderConfig | undefined, s
   const timeout = setTimeout(() => controller.abort(), 45_000);
   try {
     if (config.provider === "OPENAI") {
-      const base = normalizeEndpoint(config.endpoint, "https://api.openai.com/v1");
+      const base = normalizeEndpoint("OPENAI", config.endpoint, "https://api.openai.com/v1");
       const url = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
       const response = await fetch(url, {
         method: "POST", signal: controller.signal,
@@ -73,7 +81,7 @@ export async function generateWithProvider(config: ProviderConfig | undefined, s
     }
 
     if (config.provider === "ANTHROPIC") {
-      const base = normalizeEndpoint(config.endpoint, "https://api.anthropic.com");
+      const base = normalizeEndpoint("ANTHROPIC", config.endpoint, "https://api.anthropic.com");
       const url = base.endsWith("/v1/messages") ? base : `${base}/v1/messages`;
       const response = await fetch(url, {
         method: "POST", signal: controller.signal,
@@ -92,7 +100,7 @@ export async function generateWithProvider(config: ProviderConfig | undefined, s
     }
 
     if (config.provider === "GEMINI") {
-      const base = normalizeEndpoint(config.endpoint, "https://generativelanguage.googleapis.com/v1beta");
+      const base = normalizeEndpoint("GEMINI", config.endpoint, "https://generativelanguage.googleapis.com/v1beta");
       const model = config.model?.trim() || "gemini-2.0-flash";
       const url = `${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey ?? "")}`;
       const response = await fetch(url, {
@@ -111,7 +119,7 @@ export async function generateWithProvider(config: ProviderConfig | undefined, s
       return { text, provider: "GEMINI" };
     }
 
-    const base = normalizeEndpoint(config.endpoint, "http://localhost:11434");
+    const base = normalizeEndpoint("OLLAMA", config.endpoint, "http://localhost:11434");
     const url = base.endsWith("/api/chat") ? base : `${base}/api/chat`;
     const response = await fetch(url, {
       method: "POST", signal: controller.signal,

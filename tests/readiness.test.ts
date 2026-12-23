@@ -91,8 +91,9 @@ describe("readiness and mastery layer calculations", () => {
         { layer: 5, status: "UNSTARTED", score: null, updatedAt: null },
       ],
     });
-    expect(nodeMastery(layersOnly)).toBe(90);
-    expect(masteryState(layersOnly)).toBe("MASTERED");
+    // Two layers at 80/100 score (80 + 100) / 5 layers = 36 because missing layers count as zero.
+    expect(nodeMastery(layersOnly)).toBe(36);
+    expect(masteryState(layersOnly)).toBe("FRAGILE");
 
     const blended = makeTopic({
       baselineScore: 50,
@@ -104,8 +105,9 @@ describe("readiness and mastery layer calculations", () => {
         { layer: 5, status: "UNSTARTED", score: null, updatedAt: null },
       ],
     });
-    expect(nodeMastery(blended)).toBe(80);
-    expect(masteryState(blended)).toBe("STRONG");
+    // 0.4 * 50 baseline + 0.6 * (100 / 5 layers) = 20 + 12 = 32.
+    expect(nodeMastery(blended)).toBe(32);
+    expect(masteryState(blended)).toBe("FRAGILE");
   });
 
   it("handles readiness, prerequisites, unlocking, and recommendation", () => {

@@ -54,7 +54,7 @@
     "fake-indexeddb": "6.2.9",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.7"
   },
   "engines": {
     "node": ">=22.12.0"

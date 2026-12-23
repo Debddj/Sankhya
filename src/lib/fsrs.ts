@@ -7,6 +7,8 @@ export const RETENTION_TARGET = 0.9;
 export const AT_RISK_THRESHOLD = 0.85;
 const W = [0.4, 0.6, 2.4, 5.8, 4.93, 0.94, 0.86, 0.01, 1.49, 0.14, 0.94, 2.18, 0.05, 0.34, 1.26, 0.29, 2.61];
 const DAY = DAY_MS;
+const DECAY = -0.5;
+const FACTOR = 19 / 81;
 
 /** FSRS power-law forgetting curve: R(t, S) = (1 + 19/81 · t/S)^(-0.5). */
 export const retrievability = (card: Pick<FSRSCard, "stability">, elapsedDays: number) =>
@@ -40,7 +42,7 @@ export function reviewCard(card: FSRSCard, rating: ReviewRating, now = new Date(
   let difficulty: number;
   if (card.reps === 0) {
     stability = W[grade - 1]!;
-    difficulty = clamp(W[4]! - Math.exp(W[5]! * (grade - 1)) + 1, 1, 10);
+    difficulty = clamp(W[4]! - (grade - 3) * W[5]!, 1, 10);
   } else {
     const rawDifficulty = card.difficulty - W[6]! * (grade - 3);
     difficulty = clamp(W[7]! * (W[4]! - rawDifficulty) + rawDifficulty, 1, 10);
@@ -55,7 +57,7 @@ export function reviewCard(card: FSRSCard, rating: ReviewRating, now = new Date(
     }
   }
   stability = clamp(stability, 0.1, 3650);
-  const desired = Math.max(1, Math.round(9 * stability * (1 / RETENTION_TARGET - 1)));
+  const desired = Math.max(1, Math.round(stability / FACTOR * (Math.pow(RETENTION_TARGET, 1 / DECAY) - 1)));
   const daysToExam = examInstant
     ? Math.max(0, Math.floor((examInstant.getTime() - now.getTime()) / DAY))
     : 3650;

@@ -142,4 +142,39 @@ describe("DexieSankhyaRepository and backup roundtrip", () => {
     await expect(repo.importBackup({ format: "sankhya-backup", version: 1, data: { notes: "not-array" } })).rejects.toThrow(/Invalid table/i);
     database.close();
   });
+
+  it("redacts provider API keys from exported backups", async () => {
+    await repo.saveSettings({
+      ...defaultSettings,
+      providerConfig: { provider: "OPENAI", model: "gpt-test", apiKey: "sk-super-secret-value" },
+    });
+    const backup = await repo.exportBackup();
+    expect(JSON.stringify(backup)).not.toContain("sk-super-secret-value");
+    const settingsRows = backup.data.settings as Array<Record<string, unknown>>;
+    const providerConfig = settingsRows[0]!.providerConfig as Record<string, unknown>;
+    expect(providerConfig.provider).toBe("OPENAI");
+    expect(providerConfig.model).toBe("gpt-test");
+    expect(providerConfig.apiKey).toBeUndefined();
+    database.close();
+  });
+
+  it("strictly validates every imported row and leaves existing data untouched on failure", async () => {
+    await database.notes.put({ id: "note_svd", nodeId: "svd", content: "Keep me", updatedAt: new Date().toISOString() });
+    const backup = await repo.exportBackup();
+
+    const badNotes = structuredClone(backup);
+    badNotes.data.notes = [{ id: "broken-note" }];
+    await expect(repo.importBackup(badNotes)).rejects.toThrow(/Invalid row in notes/i);
+
+    const badSettings = structuredClone(backup);
+    badSettings.data.settings = [{ ...defaultSettings, dailyMinutes: 5 }];
+    await expect(repo.importBackup(badSettings)).rejects.toThrow(/Invalid row in settings/i);
+
+    const unknownField = structuredClone(backup);
+    unknownField.data.notes = [{ id: "extra", nodeId: "svd", content: "x", updatedAt: "now", extra: true }];
+    await expect(repo.importBackup(unknownField)).rejects.toThrow(/Invalid row in notes/i);
+
+    expect((await database.notes.get("note_svd"))?.content).toBe("Keep me");
+    database.close();
+  });
 });

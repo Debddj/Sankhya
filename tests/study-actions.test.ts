@@ -170,7 +170,7 @@ describe("FSRS, formulas, diagnostics, focus timer, remediation, and ingest acti
     mock.responses = { [mcq.id]: { kind: "MCQ", optionId: String(mcq.correctAnswer) } };
 
     const first = await remediateMock(mock, [mcq, nat]);
-    expect(first).toBe(1); // only unattempted NAT
+    expect(first).toBe(1); // attempted MCQ is logged for mastery; unattempted NAT is skipped
     const second = await remediateMock(mock, [mcq, nat]);
     expect(second).toBe(0); // idempotent
 

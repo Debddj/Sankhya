@@ -11,6 +11,7 @@ import type { MockSession, PaletteState, Question, UserResponse, UserSettings } 
 import { useNow } from "@/hooks/use-now";
 import { useUIStore } from "@/hooks/use-ui-store";
 import { analyzeMock } from "@/lib/mocks";
+import { remediateMock } from "@/lib/study-actions";
 import { SECTION_TITLE } from "@/lib/presentation";
 import { formatDuration } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -111,7 +112,7 @@ function NatAnswer({ question, value, readOnly, onChange }: {
         <p className="field-hint">
           {readOnly
             ? "Mouse-only exam realism is on: enter your answer with the keypad."
-            : "Type a value or use the keypad. Use the postfix calculator for arithmetic."} NAT is scored inside the tolerance window; no negative marking.
+            : "Type a value or use the keypad. Use the algebraic calculator for arithmetic."} NAT is scored inside the tolerance window; no negative marking.
         </p>
       </div>
       <div className="rounded-xl border bg-canvas p-2.5" role="group" aria-label="NAT virtual numeric keypad">
@@ -209,6 +210,8 @@ export function CbtRunner() {
       };
       enteredRef.current = { questionId: "", at: 0 };
       await db.mocks.put(finalMock);
+      // Every attempted mock answer immediately feeds mastery; misses also become Error Vault entries.
+      await remediateMock(finalMock, bank).catch(() => 0);
       setMock(finalMock);
       setSubmitOpen(false);
       toast(auto

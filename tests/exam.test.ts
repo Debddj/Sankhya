@@ -119,30 +119,37 @@ describe("scoreQuestion", () => {
   });
 
   it("scores 1-mark and 2-mark MCQ with -1/3 and -2/3 negative marking", () => {
-    expect(scoreQuestion(mcq1, { kind: "MCQ", optionId: "b" })).toEqual({
+    const correct1 = String(mcq1.correctAnswer);
+    const wrongOption1 = mcq1.options.find((option) => option.id !== correct1)!.id;
+    expect(scoreQuestion(mcq1, { kind: "MCQ", optionId: correct1 })).toEqual({
       status: "CORRECT", isCorrect: true, marksAwarded: 1, negativeDrag: 0,
     });
-    const wrong1 = scoreQuestion(mcq1, { kind: "MCQ", optionId: "a" });
+    const wrong1 = scoreQuestion(mcq1, { kind: "MCQ", optionId: wrongOption1 });
     expect(wrong1.status).toBe("INCORRECT");
     expect(wrong1.marksAwarded).toBeCloseTo(-1 / 3, 10);
     expect(wrong1.negativeDrag).toBeCloseTo(1 / 3, 10);
 
-    const wrong2 = scoreQuestion(mcq2, { kind: "MCQ", optionId: "a" });
+    const correct2 = String(mcq2.correctAnswer);
+    const wrongOption2 = mcq2.options.find((option) => option.id !== correct2)!.id;
+    const wrong2 = scoreQuestion(mcq2, { kind: "MCQ", optionId: wrongOption2 });
     expect(wrong2.marksAwarded).toBeCloseTo(-2 / 3, 10);
     expect(wrong2.negativeDrag).toBeCloseTo(2 / 3, 10);
   });
 
   it("scores MSQ by exact subset with no partial credit or negative marking", () => {
-    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: ["d", "a"] })).toEqual({
+    const correctMsq = (msq2.correctAnswer as string[]).slice().sort();
+    const partialMsq = correctMsq.slice(0, 1);
+    const extraOption = msq2.options.find((option) => !correctMsq.includes(option.id))!.id;
+    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: correctMsq.slice().reverse() })).toEqual({
       status: "CORRECT", isCorrect: true, marksAwarded: 2, negativeDrag: 0,
     });
-    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: ["a"] })).toEqual({
+    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: partialMsq })).toEqual({
       status: "INCORRECT", isCorrect: false, marksAwarded: 0, negativeDrag: 0,
     });
-    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: ["a", "d", "b"] })).toEqual({
+    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: [...correctMsq, extraOption] })).toEqual({
       status: "INCORRECT", isCorrect: false, marksAwarded: 0, negativeDrag: 0,
     });
-    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: ["a", "a"] }).isCorrect).toBe(false);
+    expect(scoreQuestion(msq2, { kind: "MSQ", optionIds: [correctMsq[0]!, correctMsq[0]!] }).isCorrect).toBe(false);
   });
 
   it("scores NAT inside inclusive [min, max] tolerance with no negative marking", () => {
@@ -158,10 +165,11 @@ describe("scoreQuestion", () => {
   });
 
   it("aggregates diagnostic scores and section percentages", () => {
+    const wrongMcq2 = mcq2.options.find((option) => option.id !== String(mcq2.correctAnswer))!.id;
     const result = scoreDiagnostic([mcq1, mcq2, msq2, nat2], {
-      "t-mcq-1": { kind: "MCQ", optionId: "b" },
-      "t-mcq-2": { kind: "MCQ", optionId: "a" },
-      "t-msq-2": { kind: "MSQ", optionIds: ["a", "d"] },
+      "t-mcq-1": { kind: "MCQ", optionId: String(mcq1.correctAnswer) },
+      "t-mcq-2": { kind: "MCQ", optionId: wrongMcq2 },
+      "t-msq-2": { kind: "MSQ", optionIds: msq2.correctAnswer as string[] },
       "t-nat-2": { kind: "NAT", value: "0" },
     });
     expect(result.maximumScore).toBe(7);

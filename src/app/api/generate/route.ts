@@ -3,6 +3,7 @@ import type { SectionId } from "@/db/types";
 import { generatedQuestionSchema, generateRequestSchema, extractJson, toGeneratedQuestionArray } from "@/lib/ai-schemas";
 import { buildQuestionGenerationPrompt, generateWithProvider, isProviderReady } from "@/lib/ai-provider";
 import { questionSchema } from "@/db/schemas";
+import { rejectUntrustedRequest } from "@/lib/api-guard";
 import { SYLLABUS_SECTIONS } from "@/data/syllabus";
 import { shuffleDeterministic } from "@/lib/utils";
 
@@ -11,6 +12,8 @@ export const runtime = "nodejs";
 const SECTION_IDS = new Set(SYLLABUS_SECTIONS.map((section) => section.id));
 
 export async function POST(request: Request) {
+  const blocked = rejectUntrustedRequest(request);
+  if (blocked) return blocked;
   let payload: unknown;
   try {
     payload = await request.json();

@@ -41,7 +41,7 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = { MCQ: "MCQ", M
 
 export const TRAP_HINT: Record<ErrorCategory, string> = {
   CONCEPT_GAP: "Re-read the intuition layer, then revisit the prerequisite topic.",
-  CALCULATION_SLIP: "Slow down and use the postfix calculator with intermediate checkpoints.",
+  CALCULATION_SLIP: "Slow down and use the algebraic calculator with intermediate checkpoints.",
   MISREAD_PROMPT: "Underline quantifiers and rounding instructions before solving.",
   TRAP_OPTION: "Explain why the tempting distractor is wrong before choosing.",
   TIME_PRESSURE: "Run a short timed micro-sprint on this topic.",

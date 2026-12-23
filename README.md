@@ -10,7 +10,8 @@ A calm, local-first study workspace that turns a 215-topic syllabus into one cle
 [![React](https://img.shields.io/badge/React-19.3-087EA4?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Vitest](https://img.shields.io/badge/tests-51_passing-2F7D5B?style=flat-square&logo=vitest&logoColor=white)](#testing--quality-gates)
+[![Vitest](https://img.shields.io/badge/tests-76_passing-2F7D5B?style=flat-square&logo=vitest&logoColor=white)](#testing--quality-gates)
+[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![PWA](https://img.shields.io/badge/PWA-offline--ready-5A0FC8?style=flat-square)](#pwa--offline-behaviour)
 [![Storage](https://img.shields.io/badge/storage-IndexedDB-Dexie-3B5BDB?style=flat-square)](#storage-map)
 [![License](https://img.shields.io/badge/license-MIT-111827?style=flat-square)](LICENSE)
@@ -71,10 +72,10 @@ Most exam-prep tools optimise for volume: more videos, more questions, more dash
 | :--- | :--- |
 | **Study by ROI, not by chapter order** | Missions are ranked by expected marks gained per minute — combining weightage, prerequisite readiness and memory decay — not by a static playlist. |
 | **Understanding is layered, not binary** | Each topic carries five mastery layers (Intuition, Rigor, Socratic Practice, Error-Driven Calibration, Feynman Check). You can see exactly where understanding breaks. |
-| **Every miss is data** | Mistakes are tagged with a five-category root-cause taxonomy and automatically become FSRS spaced-repetition cards. |
+| **Every attempt is data** | Every attempted answer — right or wrong — feeds the same mastery model across practice, mocks and diagnostics. Mistakes are tagged with a five-category root-cause taxonomy and automatically become FSRS spaced-repetition cards. |
 | **Exam day is its own skill** | A distraction-free CBT runner reproduces the GATE 2027 DA pattern — 65 questions, 100 marks, 180 minutes, negative marking, DA1/DA2 slots — and then analyses pace and negative drag. |
 | **Local-first by construction** | Everything lives in your browser's IndexedDB. No account, no server database, no telemetry. Export a JSON backup whenever you want. |
-| **Honest about what it knows** | Curated practice items are labelled as curated seeds; AI-generated questions are marked unverified; no synthetic question claims to be a previous-year paper. |
+| **Honest about what it knows** | All 199 curated practice items are labelled as curated seeds and cover every micro-topic; AI-generated questions are validated, shown for review and saved as unverified; no synthetic question claims to be a previous-year paper. |
 
 ---
 
@@ -135,9 +136,12 @@ Precision over volume: untimed mastery with a hint ladder, mandatory confidence 
 
 - **Three modes** — *Untimed Mastery* (hint ladder + confidence + error taxonomy), *10-Min Speed Sprint* (timed mixed set), *Trap Hunter* (MSQ and high-weightage items with trap-heavy stems).
 - **Filters** by section, micro-topic, question type and difficulty.
-- **3-tier hint ladder** — Tier 1 nudge → Tier 2 names the method → Tier 3 walks the setup. Using hints lowers your confidence credit, not your honesty.
+- **3-tier hint ladder** — Tier 1 nudge → Tier 2 names the method → Tier 3 walks the setup. Hints are visible to the AI tutor and reduce mastery credit for a correct answer (×1.00 → ×0.85 → ×0.70 → ×0.55), not your honesty.
 - **Confidence tag required before checking** — `Sure`, `Educated guess`, `Guessing`.
-- **Immediate feedback** with marks, correct answer and worked explanation. Every wrong answer can be tagged with one of five root causes and becomes an FSRS card.
+- **Immediate feedback and persistence** — every checked answer is written to IndexedDB right away, so a wrong answer survives ending the session or hitting the sprint timer. Wrong answers create an Error Vault entry when tagged and always become an FSRS card.
+- **Unified mastery** — all attempted answers (correct or wrong) update practice layers 3 and 4 for every linked topic; unattempted questions are skipped. Blank or guessed-through work cannot inflate readiness.
+- **Question Studio** — with a BYOK provider configured, generate GATE-calibrated candidates for a weak topic, pick difficulty and count, review the schema-validated preview and rejection reasons, then explicitly save accepted questions locally as `AI_SYNTHESIZED` / `UNVERIFIED`. Saving is optional and never automatic.
+- **Balanced, shuffled items** — 199 curated questions cover all 215 micro-topics, with deterministic per-question option shuffling so answer keys are not stuck on one letter.
 
 <p align="center">
   <img src="docs/screenshots/practice-arena.png" alt="Practice Arena mode selection and session filters" width="760" />
@@ -155,9 +159,9 @@ Practice like it's exam morning.
 - **Three launch modes** — Full CBT, Sectional (8 sections, 15/30/45-min clocks) and the 10-question / 15-minute Speed Sprint.
 - **CBT runner** — full-screen, distraction-free, no hints and no sidebar. Live countdown that cannot be paused and **auto-submits at 00:00**. Answers autosave locally.
 - **Question palette with five states** — not visited, not answered, answered, marked for review, answered & marked for review.
-- **Scientific calculator** — postfix-entry scientific keypad, draggable drawer, with an optional *mouse-only exam realism* default that disables keyboard typing on NAT inputs and calculator keys.
+- **Algebraic calculator** — infix expression keypad with brackets, `=`, unary/postfix functions, memory keys, DEG/RAD modes and a draggable drawer, with an optional *mouse-only exam realism* default that disables keyboard typing on NAT inputs and calculator keys. Typing a digit after `=` starts a fresh calculation; a math error requires clearing.
 - **Resume protection** — refreshing or leaving keeps the timer running; an in-progress session can be resumed or discarded from the Mock Lab.
-- **Post-mock analyzer** — raw score, negative drag, section scorecard, pace quadrants (fast/slow × right/wrong), per-question review, and one-click remediation into the Error Vault and FSRS deck.
+- **Post-mock analyzer** — raw score, negative drag, section scorecard, pace quadrants (fast/slow × right/wrong), per-question review, and remediation into the Error Vault and FSRS deck. Submitting a mock automatically logs every attempted answer — right or wrong — into the unified mastery model; the analyzer sync button remains for older mocks.
 
 | CBT runner | Question palette |
 | :---: | :---: |
@@ -167,8 +171,8 @@ Practice like it's exam morning.
 
 Keep what you learn — the memory route unites three systems:
 
-- **Error Vault** — every missed question can be given a root-cause category: `CONCEPT_GAP`, `CALCULATION_SLIP`, `MISREAD_PROMPT`, `TRAP_OPTION` or `TIME_PRESSURE`, plus a reflection note. Filter open/resolved/all and search across stems and reflections.
-- **FSRS Review Deck** — a 17-weight Free Spaced Repetition Scheduler with a **90% retention target**, four grades (`Again`, `Hard`, `Good`, `Easy`), stability/difficulty updates, and intervals clamped to exam day. Surfaces due cards, projected exam-day retrievability and cards below the 85% at-risk threshold.
+- **Error Vault** — wrong answers can be given a root-cause category: `CONCEPT_GAP`, `CALCULATION_SLIP`, `MISREAD_PROMPT`, `TRAP_OPTION` or `TIME_PRESSURE`, plus a reflection note. Correct answers never create vault entries or cards. Filter open/resolved/all and search across stems and reflections.
+- **FSRS Review Deck** — a 17-weight Free Spaced Repetition Scheduler with a **90% retention target**, four grades (`Again`, `Hard`, `Good`, `Easy`), calibrated first-review stability/difficulty updates, and intervals clamped to exam day. Surfaces due cards, projected exam-day retrievability and cards below the 85% at-risk threshold.
 - **Formula & Theorem Bank** — 18 seeded high-yield formulas across all sections, with search, section filters, pinned-only view, add/edit/delete, print/PDF view and Markdown export.
 
 <p align="center">
@@ -177,7 +181,7 @@ Keep what you learn — the memory route unites three systems:
 
 ### Adaptive Planner
 
-A day-by-day runway from today to **14 February 2027**, shaped by prerequisite order, mastery, due cards and your daily capacity.
+A day-by-day runway from a persisted **plan start date** to **14 February 2027**, shaped by prerequisite order, mastery, due cards and your daily capacity. Phases advance with the fixed start date instead of resetting to Phase 1 on every rebuild.
 
 | Phase | Share of runway | Focus |
 | :--- | :---: | :--- |
@@ -187,7 +191,8 @@ A day-by-day runway from today to **14 February 2027**, shaped by prerequisite o
 | **4 · Taper & Memory Lock** | 15% | No new heavy topics — FSRS reviews, Error Vault zero, formula recall, calm pacing |
 
 - Day-by-day blocks typed as `LEARN`, `REVIEW`, `MOCK`, `REPAIR` or `REST`; rest days and mock days are built in.
-- Capacity default **240 minutes/day** (configurable 30–960), with rebalancing whenever life shifts.
+- Capacity default **240 minutes/day** (configurable 30–960), filled with multiple study blocks rather than leaving study days idle, with rebalancing whenever life shifts.
+- Focus time and completed blocks are bucketed by **IST calendar day** (UTC+05:30), so late-night sessions after midnight count on the right day.
 - Integrated **25-minute Pomodoro** and **90-minute Deep Work** timers with completed-block logging.
 
 <p align="center">
@@ -215,14 +220,16 @@ Seven real, client-side sandboxes — no faked simulations. Every lab computes l
 ### Socratic AI Tutor & Knowledge Ingestion
 
 - **Works fully offline by default.** With no provider configured, the tutor answers through a deterministic on-device engine (`localTutorReply`) that gives tiered hints, concept cues and Socratic follow-up prompts — no network call, no API cost.
-- **Bring your own key, optionally.** Add Gemini, OpenAI, Anthropic or a local Ollama endpoint in Settings. Keys stay in your browser's IndexedDB and are sent only to the app's own `/api/tutor` route handler for that request.
+- **Bring your own key, optionally.** Add Gemini, OpenAI, Anthropic or a local Ollama endpoint in Settings. Keys stay in your browser's IndexedDB, are redacted from exported backups, and are sent only to the app's own `/api/tutor` or `/api/generate` route handlers for that request.
+- **Locked-down proxies.** Both API routes reject cross-site `Origin`/`sec-fetch-site` requests with `403`, and provider endpoints are allowlisted to the official OpenAI/Anthropic/Gemini HTTPS hosts or localhost/loopback for Ollama — arbitrary endpoint URLs are rejected.
 - **Guardrails first.** Requests and responses are validated with strict Zod schemas, system prompts forbid fabricated citations or fake official GATE labels, provider calls time out after 45 seconds, and any provider failure transparently falls back to the local engine.
+- **Question generation funnel.** Model output is parsed, validated against both the generated shape and canonical `questionSchema`; rejected items return reasons to the UI, accepted items are limited and returned for review, and nothing is written to the database until the learner approves the batch.
 - **Knowledge ingestion** — paste or upload PDF (text extracted client-side with `pdfjs-dist`), Markdown or plain text notes. Everything is parsed and stored locally.
 
 ### Diagnostic, Settings & PWA
 
-- **Diagnostic calibration** — a 20-minute 14-question diagnostic across all eight sections, or a self-rating map, to seed initial mastery baselines.
-- **Settings** — workspace name, exam date (real calendar validation), DA1/DA2 slot, daily capacity, theme (`Obsidian Slate`, `Warm Paper`, `System`), mouse-only CBT realism default, AI provider configuration, **JSON backup export/import** and local reset.
+- **Diagnostic calibration** — a 20-minute 14-question diagnostic across all eight sections, or a self-rating map, to seed initial mastery baselines. Attempted diagnostic answers also feed the unified mastery layers; unattempted items are ignored.
+- **Settings** — workspace name, exam date (real calendar validation), DA1/DA2 slot, daily capacity, theme (`Obsidian Slate`, `Warm Paper`, `System`), mouse-only CBT realism default, AI provider configuration, **JSON backup export/import** and local reset. Exports redact provider API keys; imports strictly validate every row in a transaction, reject unknown fields or invalid rows without touching existing data, and startup recovers from a corrupt settings row.
 - **PWA** — web app manifest, standalone display, SVG app icon and a network-first service worker with cache fallback for the app shell.
 
 ---
@@ -240,7 +247,7 @@ flowchart LR
         Views["Route views & components<br/>12 pages · App Router"]
         Hooks["Hooks & stores<br/>useLiveQuery · Zustand UI store"]
         Engines["Pure domain engines<br/>exam · readiness · planner · fsrs<br/>practice · mocks · dashboard · tutor"]
-        Seed["Seed data<br/>215 topics · 66 questions · 18 formulas"]
+        Seed["Seed data<br/>215 topics · 199 questions · 18 formulas"]
         Repo["DexieSankhyaRepository"]
         DB[("IndexedDB via Dexie<br/>14 tables")]
         SW["Service worker<br/>network-first shell cache"]
@@ -275,7 +282,7 @@ flowchart LR
 | **Hooks & stores** | `src/hooks/` | `useAppData` live IndexedDB queries via `dexie-react-hooks`; Zustand UI store for command palette, tutor dock, calculator and active context |
 | **Domain engines** | `src/lib/` | Pure, framework-free TypeScript: scoring, readiness, mission ordering, FSRS, planner, syllabus graph validation, calculator, tutor fallback |
 | **Persistence** | `src/db/` | Dexie schema, repository abstraction, strict Zod schemas, idempotent seeding, backup export/import |
-| **Seed content** | `src/data/` | Versioned syllabus (8 sections · 42 modules · 215 topics), curated question bank (66 items), formula seeds (18), lesson content |
+| **Seed content** | `src/data/` | Versioned syllabus (8 sections · 42 modules · 215 topics), curated question bank (199 items covering all 215 topics), formula seeds (18), lesson content |
 
 **Why this separation matters:** every domain engine is a pure function over plain data, so the same logic runs in the browser at runtime and inside Vitest without a DOM or network. Persistence sits behind a repository class, keeping IndexedDB details out of UI and algorithms.
 
@@ -319,21 +326,23 @@ The Dexie database (`sankhya`) defines **14 tables**:
 | `tutorMessages` | `&id, nodeId, createdAt` | Saved tutor conversation and persona mode |
 | `metadata` | `&id` | Seed version marker for idempotent hydration |
 
-The database is hydrated on first launch by `ensureSeeded()`: schema defaults, 215 topics with prerequisite edges, 66 curated questions, 18 formulas and the default settings singleton.
+The database is hydrated on first launch by `ensureSeeded()`: schema defaults, 215 topics with prerequisite edges, 199 curated questions covering every topic, 18 formulas and the default settings singleton. Built-in formulas respect user deletions, while curated question content is refreshed on seed so corrections propagate.
 
 ### Domain Engines & Algorithms
 
 | Engine | File | Core logic |
 | :--- | :--- | :--- |
 | **Exam & scoring** | `src/lib/exam.ts` | Countdown to exam instant (IST), DA1/DA2 slots, MCQ −1/3×marks penalty, MSQ exact-set matching, NAT tolerance-window grading, diagnostic section scores |
-| **Mastery & readiness** | `src/lib/readiness.ts` | `nodeMastery = 0.4 × baseline + 0.6 × mean(layer scores)`; states at 40/60/85; prerequisite unlock at **60%**; readiness = mean mastery across all topics; section metrics |
+| **Mastery & readiness** | `src/lib/readiness.ts`, `src/lib/study-actions.ts` | `nodeMastery = 0.4 × baseline + 0.6 × mean(all 5 layer scores)` with missing layers counted as 0; states at 40/60/85; prerequisite unlock at **60%**; readiness = mean mastery across all topics. Practice, mock and diagnostic attempts recompute layers 3–4; hint credit is ×1/.85/.7/.55; wrong answers count as 0 and unattempted items are skipped |
 | **Mission queue** | `src/lib/dashboard.ts` | Builds `REPAIR → REVIEW → LEARN → DRILL → MOCK → CALIBRATE` candidates and orders them by expected marks per minute from weightage, mastery gap and decay |
-| **FSRS scheduler** | `src/lib/fsrs.ts` | 17-weight stability/difficulty update, power-law forgetting curve `R(t,S) = (1 + 19/81 · t/S)^-0.5`, 90% retention target, exam-clamped intervals, projected exam-day recall, at-risk detection |
-| **Adaptive planner** | `src/lib/planner.ts` | Splits the runway into 30/35/20/15% phases, allocates daily blocks against capacity, inserts rest and mock days, schedules due reviews before new learning |
-| **Practice & mocks** | `src/lib/practice.ts`, `src/lib/mocks.ts` | Question selection by filters, session construction, palette state transitions, mock submission, pace quadrants and error/FSRS remediation |
+| **FSRS scheduler** | `src/lib/fsrs.ts` | 17-weight stability/difficulty update with calibrated first-review parameters, power-law forgetting curve `R(t,S) = (1 + 19/81 · t/S)^-0.5`, 90% retention target, exam-clamped intervals, projected exam-day recall, at-risk detection |
+| **Adaptive planner** | `src/lib/planner.ts` | Persists the plan start date, splits the runway into 30/35/20/15% phases that keep advancing, fills daily capacity with multiple blocks, inserts rest and mock days, schedules due reviews before new learning |
+| **Practice & mocks** | `src/lib/practice.ts`, `src/lib/mocks.ts` | Question selection by filters, deterministic option shuffling in `src/data/questions/helpers.ts` to balance correct-answer positions, session construction, palette state transitions, mock submission, pace quadrants and automatic error/FSRS/mastery remediation |
+| **Question studio** | `src/lib/generated-questions.ts`, `src/components/practice/question-generator.tsx` | Provider-gated generation form, candidate preview with rejection reasons, server-side schema validation, explicit approval, and persistence forced to `AI_SYNTHESIZED` / `UNVERIFIED` |
+| **Backup, API & time safety** | `src/lib/api-guard.ts`, `src/lib/provider-endpoints.ts`, `src/db/local-repository.ts`, `src/lib/utils.ts` | Cross-site request rejection, provider endpoint allowlist, API-key redaction, strict transactional import and corrupt-settings recovery, IST day bucketing via `toIstDateKey` |
 | **Syllabus graph** | `src/lib/syllabus-graph.ts` | Validates DAG integrity — unique IDs, valid prerequisite references, no cycles — before seeding |
 | **Tutor & AI** | `src/lib/tutor.ts`, `src/lib/ai-provider.ts`, `src/lib/ai-schemas.ts` | Deterministic local replies with tiered hints, provider adapters (Gemini / OpenAI / Anthropic / Ollama), system prompts with anti-hallucination guardrails, strict request/response schemas |
-| **Scientific calculator** | `src/lib/calculator.ts` | Postfix-entry evaluator supporting trig, logs, powers, factorial, memory keys and DEG/RAD state |
+| **Algebraic calculator** | `src/lib/calculator.ts`, `src/components/practice/calculator.tsx` | Infix/algebraic evaluator with brackets, `=`, unary/postfix functions, factorial, memory keys, DEG/RAD state, fresh-result digit entry and math-error recovery |
 
 ---
 
@@ -405,7 +414,7 @@ flowchart TD
     F --> J["Reply with x-tutor-source: local"]
 ```
 
-Generated questions go through an even stricter funnel: the model output is parsed, each item is validated against `generatedQuestionSchema` **and** the canonical `questionSchema`, malformed items are rejected with reasons, and accepted items are labelled `AI_SYNTHESIZED` / `UNVERIFIED` — never saved as verified PYQs.
+Generated questions go through an even stricter funnel: the model output is parsed, each item is validated against `generatedQuestionSchema` **and** the canonical `questionSchema`, malformed items are rejected with reasons returned to Question Studio, and accepted items are labelled `AI_SYNTHESIZED` / `UNVERIFIED`. They are stored only after the learner reviews and approves them, and `saveGeneratedQuestions()` re-validates the batch and refuses unlabelled or duplicate items — never saved as verified PYQs.
 
 ### Quality Gates
 
@@ -413,11 +422,11 @@ Generated questions go through an even stricter funnel: the model output is pars
 flowchart LR
     A["npm run verify"] --> B["typecheck<br/>tsc --noEmit"]
     B --> C["lint<br/>eslint ."]
-    C --> D["test<br/>vitest run · 10 suites · 51 tests"]
+    C --> D["test<br/>vitest run · 13 suites · 76 tests"]
     D --> E["build<br/>next build · 12 pages + 2 APIs"]
 ```
 
-Each gate must pass before the next runs — a single command validates types, style, behaviour and production compilation.
+Each gate must pass before the next runs — a single command validates types, style, behaviour and production compilation. The same gates run in GitHub Actions CI (`.github/workflows/ci.yml`) on pushes and pull requests to `main`.
 
 ---
 
@@ -436,7 +445,8 @@ Each gate must pass before the next runs — a single command validates types, s
 | **Components** | Radix UI primitives, `cmdk`, `lucide-react`, `framer-motion` | Accessible dialogs/tooltips/sliders + command palette |
 | **In-browser compute** | `sql.js` (SQLite WASM), `pdfjs-dist` | Real SQL lab and client-side PDF text extraction without a server |
 | **PWA** | Web App Manifest + custom service worker | Installable, offline-ready app shell |
-| **Testing** | Vitest 3.2 + `fake-indexeddb` | Fast unit and repository tests in Node |
+| **Testing** | Vitest 3.2.7 + `fake-indexeddb` | Fast unit, regression, full-flow and repository tests in Node |
+| **CI** | GitHub Actions | Typecheck, lint, test and production build on every push and PR |
 
 ---
 
@@ -501,7 +511,7 @@ sankhya/
 │   │   └── ui/                      # Button, card, dialog, math, toast, …
 │   ├── data/
 │   │   ├── syllabus/                # 8 sections · 42 modules · 215 topics
-│   │   ├── questions/               # 66 curated questions (MCQ/MSQ/NAT)
+│   │   ├── questions/               # 199 curated questions covering all 215 topics (MCQ/MSQ/NAT)
 │   │   └── formulas.ts              # 18 seeded formulas
 │   ├── db/
 │   │   ├── database.ts              # Dexie schema (14 tables)
@@ -511,7 +521,8 @@ sankhya/
 │   │   └── types.ts                 # Domain type definitions
 │   ├── hooks/                       # useAppData, useUIStore, useNow
 │   └── lib/                         # Pure domain engines (see table above)
-├── tests/                           # 10 Vitest suites · 51 tests
+├── .github/workflows/ci.yml         # Typecheck, lint, test, build CI
+├── tests/                           # 13 Vitest suites · 76 tests
 ├── next.config.ts
 ├── vitest.config.ts
 └── package.json
@@ -547,7 +558,7 @@ Keyboard: **⌘/Ctrl + K** opens the command palette for instant navigation and 
 ```bash
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint .
-npm run test        # vitest run — 10 files, 51 tests
+npm run test        # vitest run — 13 files, 76 tests
 npm run test:watch  # vitest in watch mode
 npm run build       # next build — 12 pages + 2 route handlers
 npm run verify      # all of the above, in order
@@ -562,11 +573,16 @@ npm run verify      # all of the above, in order
 | `practice.test.ts` | Practice session construction, filters, hint/confidence handling |
 | `mocks.test.ts` | Mock assembly by pattern/mode, submission scoring, palette states, analyzer output |
 | `dashboard.test.ts` | Mission queue ordering and section ROI matrix |
-| `calculator.test.ts` | Postfix evaluator, trig/log/power/factorial behavior, memory and errors |
-| `study-actions.test.ts` | Study block timers, attempt logging, mastery layer updates, FSRS card creation |
-| `schemas-and-repo.test.ts` | Strict Zod schemas, Dexie repository round-trips via `fake-indexeddb`, backup export/import |
+| `calculator.test.ts` | Algebraic/infix evaluator with brackets, `=`, functions, memory, fresh-result typing and error clearing |
+| `study-actions.test.ts` | Study block timers, attempt logging, mastery layer updates, FSRS card creation, mock/diagnostic remediation |
+| `schemas-and-repo.test.ts` | Strict Zod schemas, Dexie repository round-trips via `fake-indexeddb`, transactional imports, backup API-key redaction |
+| `regressions.test.ts` | Bug regressions: blank mocks, mastery inflation, planner phases/capacity, FSRS first-Good values, seed/recovery, IST bucketing, API lockdown, unified mastery |
+| `generated-questions.test.ts` | AI question persistence guardrails, candidate validation/rejection reasons, `/api/generate` schema funnel |
+| `full-flow.test.ts` | End-to-end practice miss → Error Vault + FSRS review → hinted retry mastery, and mock analysis → automatic remediation |
 
-**Current status:** `npm run verify` is green — TypeScript clean, ESLint clean (0 warnings), **51/51 tests passing**, production build succeeds for all 12 page routes and both API handlers.
+CI runs the same gates on Ubuntu with Node 22.13 (`typecheck` → `lint` → `test` → `build`).
+
+**Current status:** `npm run verify` is green — TypeScript clean, ESLint clean (0 warnings), **76/76 tests passing**, production build succeeds for all 12 page routes and both API handlers.
 
 ---
 
@@ -596,30 +612,31 @@ The UI follows an **Academic Atelier** aesthetic: editorial serifs for headings,
 
 - **No accounts, no analytics, no third-party trackers.**
 - **All progress is stored locally** in IndexedDB. Your syllabus state, errors, notes and mocks never leave the browser unless you export them.
-- **Backups are explicit** — Settings exports a validated JSON snapshot via the repository and imports it through strict Zod validation.
-- **BYOK is opt-in** — provider keys are stored in your local database and used only by the local `/api/tutor` and `/api/generate` route handlers to call your chosen provider.
+- **Backups are explicit and safe** — Settings exports a JSON snapshot with provider API keys redacted. Import strictly validates every row through Zod inside a transaction, rejects unknown fields or malformed rows without touching existing data, and startup recovers from a corrupt settings row.
+- **BYOK is opt-in and constrained** — provider keys are stored only in your local database and used by the local `/api/tutor` and `/api/generate` route handlers. Both routes reject cross-site requests, and endpoint URLs are allowlisted to official provider hosts (or loopback for Ollama).
 - **Client-side file parsing** — PDF, Markdown and text ingestion runs in the browser; uploaded files are not sent to a server.
 
 ---
 
 ## Honest Notes & Limitations
 
-- The 66 curated practice questions are **GATE-calibrated practice items** (`CURATED_SEED`), not verified previous-year papers. No question claims a year unless `source` is `VERIFIED_PYQ` with year metadata.
+- The 199 curated practice questions are **GATE-calibrated practice items** (`CURATED_SEED`), not verified previous-year papers. They cover all 215 micro-topics but most topics have only one or two items, so real exam readiness still benefits from mocks, AI-generated practice and spaced review. No question claims a year unless `source` is `VERIFIED_PYQ` with year metadata.
 - The local tutor is a deterministic, rule-based fallback — useful for hints and Socratic nudges, not a substitute for a strong LLM. Add a provider key for full explanations.
-- Mock scores are **pace and calibration signals**, not predicted GATE marks. The readiness score is an evidence-weighted study heuristic.
-- Data is per browser profile. Clearing site data or using a different browser/device will not carry progress automatically — export a backup first.
-- The AI question generator is strict by design: malformed or schema-invalid items are rejected rather than guessed at.
+- Mock scores are **pace and calibration signals**, not predicted GATE marks. The readiness score is an evidence-weighted study heuristic that averages all five mastery layers (with missing layers counted as zero) plus the diagnostic baseline when present.
+- Data is per browser profile. Clearing site data or using a different browser/device will not carry progress automatically — export a backup first. Exported backups omit API keys by design, so re-enter a provider key after restoring on a new device.
+- The AI question generator is strict by design: malformed or schema-invalid items are rejected with reasons rather than guessed at, accepted candidates require manual approval, and saved AI items stay flagged `UNVERIFIED` until you verify them independently.
 
 ---
 
 ## Roadmap
 
-- [ ] More curated questions per topic, especially MSQ sets and two-mark NAT items
+- [ ] More curated questions per covered topic (all 215 are covered; deepen MSQ sets and two-mark NAT items)
 - [ ] Optional encrypted sync/sync-adapter behind the existing repository interface
 - [ ] Import verified PYQ papers with year/session metadata and a verification workflow
 - [ ] Spaced-repetition analytics: retention curve over time and lapse heatmap
 - [ ] Shareable study plans (export planner blocks as ICS)
 - [ ] End-to-end Playwright coverage for the daily loop and CBT runner
+- [ ] Review workflow for AI-generated questions (edit/promote to curated or delete in bulk)
 
 ---
 

@@ -1,7 +1,30 @@
 import type { FSRSCard, SyllabusNode, UserSettings } from "@/db/types";
-import { getExamInstant } from "./exam";
+import { getExamInstant, isValidExamDate } from "./exam";
 import { nodeMastery, topicNodes } from "./readiness";
 import { DAY_MS, toDateKey } from "./utils";
+
+function dayNumber(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+  return Math.floor(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1) / DAY_MS);
+}
+
+function daysBetween(fromKey: string, toKey: string) {
+  return dayNumber(toKey) - dayNumber(fromKey);
+}
+
+function addDaysToKey(key: string, days: number) {
+  return new Date((dayNumber(key) + days) * DAY_MS).toISOString().slice(0, 10);
+}
+
+function weekdayOfKey(key: string) {
+  return new Date(dayNumber(key) * DAY_MS).getUTCDay();
+}
+
+/** Fixed calendar day the plan started on; falls back to today until persisted. */
+export function resolvePlanStartDate(settings: Pick<UserSettings, "planStartDate">, now: Date) {
+  const candidate = settings.planStartDate;
+  return candidate && isValidExamDate(candidate) ? candidate : toDateKey(now);
+}
 
 export interface PlanBlock {
   date: string;
@@ -55,9 +78,30 @@ export function studyOrder(nodes: SyllabusNode[]) {
   return ordered;
 }
 
+export function currentPlanPhase(settings: UserSettings, now: Date): 1 | 2 | 3 | 4 {
+  const exam = getExamInstant(settings);
+  if (exam.getTime() <= now.getTime()) return 4;
+  if (!settings.planStartDate || !isValidExamDate(settings.planStartDate)) {
+    const total = Math.max(1, daysBetween(toDateKey(now), settings.examDate));
+    return phaseForDay(0, total);
+  }
+  const totalDays = Math.max(1, daysBetween(settings.planStartDate, settings.examDate));
+  const dayIndex = Math.max(0, daysBetween(settings.planStartDate, toDateKey(now)));
+  if (dayIndex >= totalDays) return 4;
+  return phaseForDay(dayIndex, totalDays);
+}
+
 export function buildAdaptivePlan(nodes: SyllabusNode[], cards: FSRSCard[], settings: UserSettings, now = new Date()): PlanBlock[] {
   const exam = getExamInstant(settings);
-  const days = Math.max(0, Math.ceil((exam.getTime() - now.getTime()) / DAY_MS));
+  const today = toDateKey(now);
+  const examKey = settings.examDate;
+  const planStart = resolvePlanStartDate(settings, now);
+  const firstDate = daysBetween(today, planStart) > 0 ? planStart : today;
+  const firstDayIndex = Math.max(0, daysBetween(planStart, firstDate));
+  const totalDays = Math.max(1, daysBetween(planStart, examKey));
+  const remainingDays = Math.max(0, daysBetween(firstDate, examKey));
+  if (exam.getTime() <= now.getTime() || remainingDays === 0) return [];
+
   const daily = Math.max(30, settings.dailyMinutes);
   const orderedTopics = studyOrder(nodes);
   const openTopics = orderedTopics.filter((node) => nodeMastery(node) < 85);
@@ -65,11 +109,13 @@ export function buildAdaptivePlan(nodes: SyllabusNode[], cards: FSRSCard[], sett
   const blocks: PlanBlock[] = [];
   let cursor = 0;
 
-  for (let day = 0; day < days; day++) {
-    const phase = phaseForDay(day, days);
-    const dayDate = new Date(now.getTime() + day * DAY_MS);
-    const date = toDateKey(dayDate);
-    const weekday = dayDate.getDay();
+  for (let offset = 0; offset < remainingDays; offset++) {
+    const dayIndex = firstDayIndex + offset;
+    if (dayIndex >= totalDays) break;
+    const phase = phaseForDay(dayIndex, totalDays);
+    const date = addDaysToKey(firstDate, offset);
+    const weekday = weekdayOfKey(date);
+    const dayDate = new Date(`${date}T12:00:00Z`);
 
     if (weekday === 0) {
       blocks.push({ date, phase, kind: "REST", nodeId: null, minutes: Math.min(30, daily) });
@@ -77,7 +123,7 @@ export function buildAdaptivePlan(nodes: SyllabusNode[], cards: FSRSCard[], sett
     }
 
     let used = 0;
-    if (phase >= 3 && day % 7 === 2) {
+    if (phase >= 3 && dayIndex % 7 === 2) {
       const minutes = Math.min(180, daily);
       blocks.push({ date, phase, kind: "MOCK", nodeId: null, minutes });
       used += minutes;
@@ -89,19 +135,24 @@ export function buildAdaptivePlan(nodes: SyllabusNode[], cards: FSRSCard[], sett
       .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
     if (phase === 4 || dueToday.length > 0) {
       if (used < daily) {
-        const dueCard = dueToday[day % Math.max(1, dueToday.length)];
-        const chosenNodeId = dueCard?.nodeId ?? pool[cursor % pool.length]?.id ?? null;
+        const dueCard = dueToday[dayIndex % Math.max(1, dueToday.length)];
+        const chosenNodeId = dueCard?.nodeId ?? pool[cursor % Math.max(1, pool.length)]?.id ?? null;
         const minutes = Math.min(phase === 4 ? 75 : 45, daily - used);
         blocks.push({ date, phase, kind: "REVIEW", nodeId: chosenNodeId, minutes });
         used += minutes;
       }
     }
 
-    if (used < daily && pool.length > 0) {
+    let safety = 0;
+    while (used < daily && pool.length > 0 && safety < 64) {
+      safety += 1;
       const node = pool[cursor++ % pool.length]!;
       const budget = daily - used;
-      const minutes = Math.max(10, Math.min(node.estimatedMinutes || 25, budget));
-      blocks.push({ date, phase, kind: phase === 3 ? "REPAIR" : "LEARN", nodeId: node.id, minutes });
+      const nodeMinutes = Math.max(10, node.estimatedMinutes || 25);
+      const minutes = Math.min(nodeMinutes, budget);
+      const kind: PlanBlock["kind"] = phase === 4 ? "REVIEW" : phase === 3 ? "REPAIR" : "LEARN";
+      blocks.push({ date, phase, kind, nodeId: node.id, minutes });
+      used += minutes;
     }
   }
 

@@ -12,14 +12,15 @@ import { useAppData } from "@/hooks/use-app-data";
 import { useNow } from "@/hooks/use-now";
 import { useUIStore } from "@/hooks/use-ui-store";
 import { PRACTICE_MODES, filterPracticeQuestions, answerText, summarizeOutcomes, type PracticeMode } from "@/lib/practice";
-import { ERROR_CATEGORIES, QUESTION_TYPE_LABEL, SECTION_TITLE, TRAP_HINT, KIND_LABEL } from "@/lib/presentation";
+import { ERROR_CATEGORIES, QUESTION_TYPE_LABEL, SECTION_TITLE, TRAP_HINT } from "@/lib/presentation";
 import { scoreQuestion } from "@/lib/exam";
-import { recordPracticeAttempt } from "@/lib/study-actions";
+import { recordPracticeAttempt, tagAttemptError } from "@/lib/study-actions";
 import { formatDuration } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/progress";
 import { MathText } from "@/components/ui/math-text";
 import { toast } from "@/components/ui/toast";
 import { QuestionInput, QuestionMeta, QuestionStem, emptyResponse, hasResponse } from "@/components/practice/question-input";
+import { QuestionGenerator } from "@/components/practice/question-generator";
 
 const CONFIDENCE_OPTIONS: Array<{ id: Confidence; label: string; hint: string }> = [
   { id: "SURE", label: "Sure", hint: "I can defend every step." },
@@ -58,6 +59,8 @@ export function PracticeArena() {
   const [responses, setResponses] = useState<Record<string, UserResponse>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [attemptIds, setAttemptIds] = useState<Record<string, string>>({});
+  const [tagged, setTagged] = useState<Record<string, boolean>>({});
   const [hints, setHints] = useState<Record<string, number>>({});
   const [confidence, setConfidence] = useState<Record<string, Confidence | undefined>>({});
   const [errorChoice, setErrorChoice] = useState<ErrorCategory | null>(null);
@@ -124,6 +127,8 @@ export function PracticeArena() {
     setResponses({});
     setRevealed({});
     setSaved({});
+    setAttemptIds({});
+    setTagged({});
     setHints({});
     setConfidence({});
     setErrorChoice(null);
@@ -138,14 +143,16 @@ export function PracticeArena() {
     return Math.max(1, Math.round((Date.now() - questionEnteredAt.current) / 1000));
   }
 
-  async function saveAttempt(question: Question, isCorrect: boolean, category?: ErrorCategory) {
+  async function saveAttempt(question: Question, category?: ErrorCategory) {
     const response = responses[question.id] ?? emptyResponse(question);
     const timeSpentSec = elapsedForCurrent();
     const result = scoreQuestion(question, response);
-    await recordPracticeAttempt({
+    const outcome = await recordPracticeAttempt({
       question, response, confidence: confidence[question.id], timeSpentSec,
+      hintsUsed: hints[question.id] ?? 0,
       errorCategory: category, reflectionNote: category ? reflection : undefined,
     });
+    setAttemptIds((previous) => ({ ...previous, [question.id]: outcome.attempt.id }));
     setOutcomes((previous) => [
       ...previous.filter((entry) => entry.questionId !== question.id),
       {
@@ -165,11 +172,13 @@ export function PracticeArena() {
     if (!confidence[key]) { toast("Tag your confidence before checking the answer"); return; }
     setBusy(true);
     try {
-      const result = scoreQuestion(current, response);
+      // Every checked answer is persisted immediately; wrong answers are tagged afterwards.
+      const result = await saveAttempt(current);
       setRevealed((previous) => ({ ...previous, [key]: true }));
       if (result.isCorrect) {
-        const savedResult = await saveAttempt(current, true);
-        toast(`Correct · +${savedResult.marksAwarded} mark${savedResult.marksAwarded === 1 ? "" : "s"}`);
+        toast(`Correct · +${result.marksAwarded} mark${result.marksAwarded === 1 ? "" : "s"}`);
+      } else {
+        toast("Answer logged · tag the root cause or end the session safely.");
       }
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "Could not save this attempt");
@@ -178,17 +187,31 @@ export function PracticeArena() {
     }
   }
 
-  async function handleTagAndSave() {
-    if (!current || busy || !errorChoice) return;
+  async function applyErrorTag(category: ErrorCategory) {
+    if (!current) return false;
+    const question = current;
+    const attemptId = attemptIds[question.id];
+    if (!attemptId) return false;
     setBusy(true);
     try {
-      await saveAttempt(current, false, errorChoice);
-      toast("Logged to Error Vault · missed-question card scheduled");
+      await tagAttemptError({ question, attemptId, errorCategory: category, reflectionNote: reflection });
+      setTagged((previous) => ({ ...previous, [question.id]: true }));
+      setOutcomes((previous) => previous.map((entry) => (
+        entry.questionId === question.id ? { ...entry, errorCategory: category } : entry
+      )));
+      return true;
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "Could not save the error tag");
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleTagAndSave() {
+    if (!current || busy || !errorChoice) return;
+    const ok = await applyErrorTag(errorChoice);
+    if (ok) toast("Logged to Error Vault · missed-question card scheduled");
   }
 
   function advance() {
@@ -309,7 +332,7 @@ export function PracticeArena() {
             ["MCQ", "Correct +marks · wrong −⅓ of 1m or −⅔ of 2m · blank 0"],
             ["MSQ", "Exact subset only · no partial credit · no negative marking"],
             ["NAT", "Numerical value inside the tolerance window · no negative marking"],
-            ["Hints", "Reveal tier 1 → 2 → 3. Hints are visible to the AI tutor as context."],
+            ["Hints", "Reveal tier 1 → 2 → 3. Hints are visible to the AI tutor and reduce mastery credit for a correct answer (×1.00 → ×0.85 → ×0.70 → ×0.55)."],
           ].map(([title, body]) => (
             <div key={title} className="sunken px-4 py-3">
               <p className="badge badge-math">{title}</p>
@@ -317,6 +340,12 @@ export function PracticeArena() {
             </div>
           ))}
         </section>
+
+        <QuestionGenerator
+          providerConfig={data.settings?.providerConfig ?? { provider: "NONE" }}
+          topics={topics}
+          defaultNodeId={nodeId !== "ALL" ? nodeId : undefined}
+        />
       </div>
     );
   }
@@ -453,7 +482,7 @@ export function PracticeArena() {
                   ))}
                 </ol>
               )}
-              {hintCount === 0 && <p className="mt-2 text-[10.5px] leading-relaxed text-muted">Try unaided first. Tier 1 is a nudge, tier 2 names the method, tier 3 walks the setup — using hints lowers your confidence credit, not your honesty.</p>}
+              {hintCount === 0 && <p className="mt-2 text-[10.5px] leading-relaxed text-muted">Try unaided first. Tier 1 is a nudge, tier 2 names the method, tier 3 walks the setup — each revealed hint reduces the mastery credit for this answer (×1.00 → ×0.85 → ×0.70 → ×0.55), not your honesty.</p>}
             </div>
 
             <div className="mt-4">
@@ -482,7 +511,7 @@ export function PracticeArena() {
           </>
         )}
 
-        {isRevealed && result && !result.isCorrect && !isSaved && (
+        {isRevealed && result && !result.isCorrect && !tagged[key] && (
           <div className="mt-4 rounded-xl border border-[color:var(--danger)] bg-canvas p-4">
             <div className="flex items-start gap-2">
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-[color:var(--danger)]" />
@@ -514,7 +543,7 @@ export function PracticeArena() {
               </>
             )}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button className="button button-ghost button-sm" disabled={busy} onClick={() => { void saveAttempt(current, false, "CONCEPT_GAP").then(() => advance()); }}>Skip tagging, log as concept gap</button>
+              <button className="button button-ghost button-sm" disabled={busy} onClick={() => { void applyErrorTag("CONCEPT_GAP").then((ok) => { if (ok) advance(); }); }}>Skip tagging, log as concept gap</button>
               <button className="button button-danger" disabled={!errorChoice || busy} onClick={() => void handleTagAndSave()}>
                 {busy ? <LoaderCircle size={14} className="animate-spin" /> : <Flame size={14} />} Save to Error Vault
               </button>
@@ -522,7 +551,7 @@ export function PracticeArena() {
           </div>
         )}
 
-        {isRevealed && isSaved && (
+        {isRevealed && isSaved && (result?.isCorrect || tagged[key]) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <span className="text-[11px] text-muted">Attempt logged · {current.type === "MSQ" ? "exact-subset scoring" : current.type === "NAT" ? "tolerance scoring" : "negative marking applied"}</span>
             <button className="button button-primary" onClick={advance}>{isLast ? "View session summary" : "Next question"} <ArrowRight size={13} /></button>
@@ -530,7 +559,6 @@ export function PracticeArena() {
         )}
       </article>
 
-      {KIND_LABEL.LEARN && null}
     </div>
   );
 }

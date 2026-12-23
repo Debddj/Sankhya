@@ -21,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 const PROVIDERS: Array<{ id: AIProvider; label: string; blurb: string; modelHint: string; endpointHint: string; needsKey: boolean }> = [
   { id: "NONE", label: "Local fallback", blurb: "No network calls. A built-in rule-based tutor answers with concept cues and hint ladders.", modelHint: "", endpointHint: "", needsKey: false },
   { id: "GEMINI", label: "Gemini", blurb: "Google AI Studio API key. Requests go to generativelanguage.googleapis.com.", modelHint: "gemini-2.0-flash", endpointHint: "https://generativelanguage.googleapis.com/v1beta", needsKey: true },
-  { id: "OPENAI", label: "OpenAI", blurb: "OpenAI or OpenAI-compatible chat completions endpoint.", modelHint: "gpt-4o-mini", endpointHint: "https://api.openai.com/v1", needsKey: true },
+  { id: "OPENAI", label: "OpenAI", blurb: "OpenAI chat completions API. Requests go only to api.openai.com.", modelHint: "gpt-4o-mini", endpointHint: "https://api.openai.com/v1", needsKey: true },
   { id: "ANTHROPIC", label: "Anthropic", blurb: "Claude Messages API. Billed by Anthropic at your account's rates.", modelHint: "claude-3-5-haiku-latest", endpointHint: "https://api.anthropic.com", needsKey: true },
   { id: "OLLAMA", label: "Ollama (local)", blurb: "Point at a local Ollama server — no API key, no per-token cost, works offline.", modelHint: "llama3.1", endpointHint: "http://localhost:11434", needsKey: false },
 ];
@@ -50,6 +50,7 @@ function sameSettings(a: UserSettings, b: UserSettings) {
     && a.examSlot === b.examSlot
     && a.dailyMinutes === b.dailyMinutes
     && a.theme === b.theme
+    && (a.planStartDate ?? "") === (b.planStartDate ?? "")
     && a.mouseOnlyCalc === b.mouseOnlyCalc
     && a.providerConfig.provider === b.providerConfig.provider
     && (a.providerConfig.model ?? "") === (b.providerConfig.model ?? "")
@@ -129,17 +130,9 @@ export function SettingsView() {
     setDraft((current) => {
       const base = current ?? saved;
       if (!base) return base;
+      // Switching providers starts clean so an old endpoint or API key is never sent to a different host.
       if (provider === "NONE") return { ...base, providerConfig: { provider: "NONE" } };
-      const previous = base.providerConfig;
-      return {
-        ...base,
-        providerConfig: {
-          provider,
-          model: previous.model ?? "",
-          endpoint: previous.endpoint ?? "",
-          apiKey: previous.apiKey ?? "",
-        },
-      };
+      return { ...base, providerConfig: { provider, model: "", endpoint: "", apiKey: "" } };
     });
   }
 
@@ -446,7 +439,7 @@ export function SettingsView() {
               <div>
                 <p className="text-[12px] font-semibold">Mouse-only exam realism mode</p>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                  Default for CBT mocks: disables keyboard typing on NAT inputs and restricts the postfix scientific calculator to on-screen clicks only (toggle still available from the CBT header).
+                  Default for CBT mocks: disables keyboard typing on NAT inputs and restricts the algebraic GATE calculator to on-screen clicks only (toggle still available from the CBT header).
                 </p>
               </div>
               <button
@@ -546,7 +539,7 @@ export function SettingsView() {
                   <span className="font-semibold text-ink">Cost &amp; privacy transparency:</span>{" "}
                   {form.providerConfig.provider === "OLLAMA"
                     ? "Requests go only to the local Ollama endpoint you specify. No API key is stored or charged."
-                    : "Your key is saved in this browser's IndexedDB and sent only to the provider endpoint you configure. The provider bills your account at its own rates for every tutor or question-generation request. Without a key, Sankhya uses its built-in offline tutor fallback."}
+                    : "Your key is saved in this browser's IndexedDB and sent only to the provider's official HTTPS endpoint. Exported backups never include your key. The provider bills your account at its own rates for every tutor or question-generation request. Without a key, Sankhya uses its built-in offline tutor fallback."}
                 </p>
               </div>
             </div>
@@ -628,7 +621,7 @@ export function SettingsView() {
               className="button button-ghost button-sm"
               disabled={busyAction !== null}
               onClick={() => {
-                patch({ ...defaultSettings, updatedAt: form.updatedAt });
+                patch({ ...defaultSettings, planStartDate: form.planStartDate, updatedAt: form.updatedAt });
                 setErrors({});
                 toast("Default settings loaded into the form — save to apply.");
               }}

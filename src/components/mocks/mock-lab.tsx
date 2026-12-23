@@ -57,8 +57,8 @@ function MockResultCard({ mock, questions, onDelete }: { mock: MockSession; ques
     try {
       const created = await remediateMock(mock, questions);
       toast(created > 0
-        ? `${created} miss${created === 1 ? "" : "es"} sent to the Error Vault and FSRS deck.`
-        : "Every miss from this mock is already in your Error Vault.");
+        ? `${created} attempted answer${created === 1 ? "" : "s"} synced to mastery and the Error Vault.`
+        : "Every attempt from this mock is already synced.");
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "Could not create remediation entries.");
     } finally {
@@ -154,10 +154,10 @@ function MockResultCard({ mock, questions, onDelete }: { mock: MockSession; ques
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="eyebrow">Remediation targets</p>
-              <p className="mt-0.5 text-[11px] text-muted">Misses and blanks sorted into the queue — send them to the Error Vault and missed-question FSRS cards in one move.</p>
+              <p className="mt-0.5 text-[11px] text-muted">New submissions sync automatically. Use this to sync an older mock&apos;s attempted answers to mastery and the Error Vault.</p>
             </div>
             <button className="button button-primary button-sm" onClick={() => void handleRemediate()} disabled={busy}>
-              {busy ? <LoaderCircle size={13} className="animate-spin" /> : <Flame size={13} />} Remediate all misses
+              {busy ? <LoaderCircle size={13} className="animate-spin" /> : <Flame size={13} />} Sync to mastery &amp; Error Vault
             </button>
           </div>
           <ul className="mt-3 space-y-1.5">

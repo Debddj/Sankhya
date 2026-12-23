@@ -1,5 +1,4 @@
-import type { Question } from "@/db/types";
-import type { GenerateQuestionsPayload, TutorRequestPayload, TutorResponseMeta } from "./ai-types";
+import type { GenerateQuestionsPayload, GenerateQuestionsResult, TutorRequestPayload, TutorResponseMeta } from "./ai-types";
 
 export { isProviderReady } from "./ai-provider";
 
@@ -32,11 +31,11 @@ export async function streamTutor(request: TutorRequestPayload, onChunk: (chunk:
   return { text: full, meta };
 }
 
-export async function generateQuestions(request: GenerateQuestionsPayload): Promise<Question[]> {
+export async function generateQuestions(request: GenerateQuestionsPayload): Promise<GenerateQuestionsResult> {
   const response = await fetch("/api/generate", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   });
-  const payload = await response.json().catch(() => ({} as { error?: string; questions?: Question[] }));
+  const payload = await response.json().catch(() => ({} as { error?: string; questions?: GenerateQuestionsResult["questions"]; rejected?: string[] }));
   if (!response.ok) throw new Error(payload.error || `Question generation failed (${response.status}).`);
-  return payload.questions ?? [];
+  return { questions: payload.questions ?? [], rejected: payload.rejected ?? [] };
 }

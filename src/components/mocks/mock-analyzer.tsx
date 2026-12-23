@@ -205,8 +205,8 @@ export function MockAnalyzer({ mock, questions }: { mock: MockSession; questions
       const created = await remediateMock(mock, questions);
       setRemediated(created);
       toast(created > 0
-        ? `${created} mistake${created === 1 ? "" : "s"} pushed to the Error Vault and FSRS deck.`
-        : "Every mistake from this mock is already in your Error Vault.");
+        ? `${created} attempted answer${created === 1 ? "" : "s"} synced to mastery and the Error Vault.`
+        : "Every attempt from this mock is already synced.");
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "Could not build the remediation sprint.");
     } finally {
@@ -229,7 +229,7 @@ export function MockAnalyzer({ mock, questions }: { mock: MockSession; questions
           <p className="eyebrow">Post-mock forensic analyzer</p>
           <h1 className="page-title mt-1">{mock.title}</h1>
           <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-muted">
-            Score, negative-marking drag, attempt efficiency by question type, time × outcome quadrants, a section heatmap and a one-click remediation sprint built from every miss.
+            Score, negative-marking drag, attempt efficiency by question type, time × outcome quadrants, a section heatmap and a remediation queue built from every miss. Every attempted answer feeds mastery; misses are tagged in the Error Vault on submit.
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -286,16 +286,16 @@ export function MockAnalyzer({ mock, questions }: { mock: MockSession; questions
             })}
           </div>
           <div className="mt-4 rounded-xl border bg-canvas p-3.5">
-            <p className="flex items-center gap-2 text-[12px] font-semibold"><Flame size={13} className="text-[color:var(--amber)]" /> Build remediation sprint</p>
+            <p className="flex items-center gap-2 text-[12px] font-semibold"><Flame size={13} className="text-[color:var(--amber)]" /> Remediation sync</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
               {misses.length
-                ? `${misses.length} miss${misses.length === 1 ? "" : "es"} (${analysis.results.filter((result) => result.status === "INCORRECT").length} wrong, ${unanswered} blank) become tagged Error Vault entries and missed-question FSRS cards.`
+                ? `${misses.length} miss${misses.length === 1 ? "" : "es"} (${analysis.results.filter((result) => result.status === "INCORRECT").length} wrong, ${unanswered} blank). New submissions sync automatically; use this button to sync older mocks. Unattempted questions are never counted.`
                 : "No misses on this mock. Every attempted question was correct."}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button className="button button-primary button-sm" disabled={busy || remediated !== null} onClick={() => void handleRemediate()}>
                 {busy ? <LoaderCircle size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                {remediated !== null ? `Remediation sprint built${remediated ? ` · ${remediated} added` : ""}` : "Send all mistakes to Error Vault & FSRS"}
+                {remediated !== null ? `Synced${remediated ? ` · ${remediated} added` : ""}` : "Sync answers to mastery & Error Vault"}
               </button>
               <Link href="/review?tab=errors" className="button button-outline button-sm"><AlertTriangle size={12} /> Error Vault</Link>
               <Link href="/review?tab=deck" className="button button-ghost button-sm">FSRS deck</Link>

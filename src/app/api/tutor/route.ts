@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { tutorRequestSchema } from "@/lib/ai-schemas";
 import { buildSystemPrompt, generateWithProvider, isProviderReady } from "@/lib/ai-provider";
+import { rejectUntrustedRequest } from "@/lib/api-guard";
 import { localTutorReply } from "@/lib/tutor";
 import type { TutorContext } from "@/lib/ai-types";
 
@@ -11,6 +12,8 @@ function asciiHeader(value: string) {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectUntrustedRequest(request);
+  if (blocked) return blocked;
   let payload: unknown;
   try {
     payload = await request.json();

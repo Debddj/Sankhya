@@ -49,6 +49,11 @@ export interface GenerateQuestionsPayload {
   count: number;
 }
 
+export interface GenerateQuestionsResult {
+  questions: import("@/db/types").Question[];
+  rejected: string[];
+}
+
 export const TUTOR_MODES: Array<{ id: TutorMessage["mode"]; label: string; blurb: string }> = [
   { id: "SOCRATIC", label: "Socratic Coach", blurb: "Guides with questions and tiered hints — no spoilers." },
   { id: "PROFESSOR", label: "First-Principles Professor", blurb: "Derivations, conditions and analogies." },

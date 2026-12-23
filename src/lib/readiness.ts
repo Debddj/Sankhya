@@ -12,10 +12,14 @@ export function isAssessed(node: SyllabusNode) {
   return node.baselineScore !== null || node.masteryLayers.some((layer) => layer.score !== null || layer.status !== "UNSTARTED");
 }
 
-/** Effective 0–100 mastery blending the diagnostic baseline with the five-layer evidence. */
+export const MASTERY_LAYER_COUNT = 5;
+
+/** Effective 0–100 mastery blending the diagnostic baseline with all five mastery layers (missing layers count as 0). */
 export function nodeMastery(node: SyllabusNode) {
-  const layerScores = node.masteryLayers.map((layer) => layer.score).filter((score): score is number => score !== null);
-  const layerScore = layerScores.length ? layerScores.reduce((sum, score) => sum + score, 0) / layerScores.length : null;
+  const hasLayerEvidence = node.masteryLayers.some((layer) => layer.score !== null);
+  const layerScore = hasLayerEvidence
+    ? node.masteryLayers.reduce((sum, layer) => sum + (layer.score ?? 0), 0) / MASTERY_LAYER_COUNT
+    : null;
   if (node.baselineScore === null && layerScore === null) return 0;
   if (node.baselineScore === null) return Math.round(layerScore ?? 0);
   if (layerScore === null) return node.baselineScore;

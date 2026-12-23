@@ -1,22 +1,23 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarClock, CheckCircle2, Clock, Coffee, Flame, Pause, Play, RotateCcw, Sparkles,
   Square, Target, Timer, Trash2,
 } from "lucide-react";
 import type { StudyBlock } from "@/db/types";
+import { repository } from "@/db/local-repository";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMountedAt, useNow } from "@/hooks/use-now";
-import { EXAM_SLOTS, getCountdown, getExamInstant } from "@/lib/exam";
+import { EXAM_SLOTS, getCountdown, getExamInstant, isValidExamDate } from "@/lib/exam";
 import { KIND_LABEL } from "@/lib/presentation";
 import {
-  PLAN_PHASES, buildAdaptivePlan, phaseDateRanges, summarizePlan, type PlanBlock,
+  PLAN_PHASES, buildAdaptivePlan, phaseDateRanges, resolvePlanStartDate, summarizePlan, type PlanBlock,
 } from "@/lib/planner";
 import {
   blockElapsedSec, discardStudyBlock, finishStudyBlock, startFocusBlock, toggleStudyBlock,
 } from "@/lib/study-actions";
-import { formatDateLabel, formatDuration, formatMinutes, toDateKey } from "@/lib/utils";
+import { formatDateLabel, formatDuration, formatMinutes, toDateKey, toIstDateKey } from "@/lib/utils";
 import { ProgressBar } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 
@@ -82,6 +83,16 @@ export function PlannerView() {
   const [busy, setBusy] = useState(false);
 
   const settings = data?.settings;
+
+  // Persist the fixed plan start date once so rebuilding on a later day never resets the phase.
+  useEffect(() => {
+    if (!settings || !anchor) return;
+    if (settings.planStartDate && isValidExamDate(settings.planStartDate)) return;
+    repository.saveSettings({ ...settings, planStartDate: toDateKey(anchor) }).catch(() => {
+      // Seeding already stores a start date on startup; a failed write here is non-fatal.
+    });
+  }, [settings, anchor]);
+
   const plan = useMemo(() => {
     if (!data || !settings || !anchor) return [];
     try {
@@ -117,15 +128,16 @@ export function PlannerView() {
   }
   const countdown = ready ? getCountdown(examInstant, now) : null;
   const daysRemaining = Math.max(0, Math.ceil((examInstant.getTime() - anchor.getTime()) / 86_400_000));
+  const planStartDate = resolvePlanStartDate(settings, anchor);
   const slot = EXAM_SLOTS[settings.examSlot];
   const activeBlock = data.blocks.find((block) => block.status === "RUNNING" || block.status === "PAUSED") ?? null;
   const timerNow = ready ? now : anchor;
   const elapsedSec = activeBlock ? blockElapsedSec(activeBlock, timerNow) : 0;
   const targetSec = activeBlock ? activeBlock.targetMinutes * 60 : 0;
   const elapsedPct = targetSec ? Math.min(100, (elapsedSec / targetSec) * 100) : 0;
-  const todayKey = toDateKey(anchor);
+  const todayKey = toIstDateKey(anchor);
   const todayCompleted = data.blocks
-    .filter((block) => block.status === "COMPLETED" && block.endedAt && toDateKey(new Date(block.endedAt)) === todayKey)
+    .filter((block) => block.status === "COMPLETED" && block.endedAt && toIstDateKey(block.endedAt) === todayKey)
     .sort((a, b) => new Date(b.endedAt ?? 0).getTime() - new Date(a.endedAt ?? 0).getTime());
   const completedSecondsToday = todayCompleted.reduce((sum, block) => sum + block.accumulatedSec, 0);
   const restDays = dayGroups.filter((day) => day.blocks.every((block) => block.kind === "REST")).length;
@@ -321,7 +333,7 @@ export function PlannerView() {
             <h2 className="section-title mt-0.5">From foundation to exam-day calm</h2>
           </div>
           <span className="text-[11px] text-muted">
-            Anchored {anchor.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · {daysRemaining} days remaining
+            Plan started {formatDateLabel(planStartDate, { day: "numeric", month: "short", year: "numeric" })} · {daysRemaining} days remaining
           </span>
         </div>
 

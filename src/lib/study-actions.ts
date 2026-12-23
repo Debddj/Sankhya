@@ -52,15 +52,40 @@ export async function saveNote(nodeId: string, content: string) {
   await db.notes.put({ id: `note_${nodeId}`, nodeId, content, updatedAt: nowIso() });
 }
 
-async function refreshPracticeLayer(nodeId: string) {
+const HINT_FACTORS = [1, 0.85, 0.7, 0.55] as const;
+
+export function hintFactor(hintsUsed = 0) {
+  const index = Math.min(3, Math.max(0, Math.round(hintsUsed)));
+  return HINT_FACTORS[index]!;
+}
+
+/** Recomputes practice layers 3 (Socratic accuracy) and 4 (calibration) from every attempted answer. */
+async function refreshPracticeLayers(nodeId: string) {
   const node = await db.syllabusNodes.get(nodeId);
-  if (!node) return;
-  const questions = (await db.questions.toArray()).filter((question) => question.nodeIds.includes(nodeId));
-  const ids = new Set(questions.map((question) => question.id));
-  const attempts = (await db.attempts.toArray()).filter((attempt) => ids.has(attempt.questionId));
+  if (!node || node.kind !== "topic") return;
+  const questionById = new Map(
+    (await db.questions.toArray())
+      .filter((question) => question.nodeIds.includes(nodeId))
+      .map((question) => [question.id, question]),
+  );
+  const attempts = (await db.attempts.toArray()).filter((attempt) => {
+    const question = questionById.get(attempt.questionId);
+    return !!question && scoreQuestion(question, attempt.userResponse).status !== "UNATTEMPTED";
+  });
   if (!attempts.length) return;
-  const accuracy = (attempts.filter((attempt) => attempt.isCorrect).length / attempts.length) * 100;
+  let correctScore = 0;
+  let calibrationScore = 0;
+  for (const attempt of attempts) {
+    if (attempt.isCorrect) {
+      const factor = hintFactor(attempt.hintsUsed);
+      correctScore += factor;
+      calibrationScore += 90 * factor;
+    }
+  }
+  const accuracy = (correctScore / attempts.length) * 100;
+  const calibration = calibrationScore / attempts.length;
   await updateMasteryLayer(nodeId, 3, accuracy, accuracy >= 80 && attempts.length >= 2 ? "COMPLETE" : "LEARNING");
+  await updateMasteryLayer(nodeId, 4, calibration, calibration >= 80 && attempts.length >= 2 ? "COMPLETE" : "LEARNING");
 }
 
 export async function ensureMissedCard(question: Question): Promise<FSRSCard> {
@@ -83,13 +108,14 @@ export interface PracticeAttemptInput {
   response: UserResponse;
   confidence?: Confidence;
   timeSpentSec: number;
+  hintsUsed?: number;
   errorCategory?: ErrorCategory;
   reflectionNote?: string;
   sessionId?: string;
 }
 
 export async function recordPracticeAttempt(input: PracticeAttemptInput) {
-  const { question, response, confidence, timeSpentSec, errorCategory, reflectionNote = "", sessionId } = input;
+  const { question, response, confidence, timeSpentSec, hintsUsed = 0, errorCategory, reflectionNote = "", sessionId } = input;
   const result = scoreQuestion(question, response);
   const attempt: AttemptLog = {
     id: createId("att"),
@@ -100,19 +126,19 @@ export async function recordPracticeAttempt(input: PracticeAttemptInput) {
     isCorrect: result.isCorrect,
     marksAwarded: result.marksAwarded,
     timeSpentSec: Math.max(0, Math.round(timeSpentSec)),
+    hintsUsed: Math.min(3, Math.max(0, Math.round(hintsUsed))),
     errorCategory,
     timestamp: nowIso(),
   };
   await db.attempts.put(attempt);
 
-  const nodeId = question.nodeIds[0];
-  if (nodeId) await refreshPracticeLayer(nodeId);
+  for (const nodeId of question.nodeIds) await refreshPracticeLayers(nodeId);
 
   let card: FSRSCard | null = null;
   if (!result.isCorrect) card = await ensureMissedCard(question);
 
   let error: ErrorEntry | null = null;
-  if (errorCategory) {
+  if (!result.isCorrect && errorCategory) {
     error = {
       id: createId("err"),
       questionId: question.id,
@@ -120,15 +146,32 @@ export async function recordPracticeAttempt(input: PracticeAttemptInput) {
       category: errorCategory,
       reflectionNote: reflectionNote.trim(),
       resolved: false,
-      linkedFsrsCardId: card?.id ?? null,
+      linkedFsrsCardId: card?.id ?? `card_${question.id}`,
     };
     await db.errors.put(error);
-    if (nodeId) {
-      const layerScore = result.isCorrect ? 90 : 68;
-      await updateMasteryLayer(nodeId, 4, layerScore, result.isCorrect ? "COMPLETE" : "LEARNING");
-    }
   }
   return { attempt, error, card, result };
+}
+
+/** Tags an already-logged attempt with an error category without creating a duplicate attempt. */
+export async function tagAttemptError(input: {
+  question: Question;
+  attemptId: string;
+  errorCategory: ErrorCategory;
+  reflectionNote?: string;
+}) {
+  const card = await ensureMissedCard(input.question);
+  const error: ErrorEntry = {
+    id: createId("err"),
+    questionId: input.question.id,
+    attemptId: input.attemptId,
+    category: input.errorCategory,
+    reflectionNote: (input.reflectionNote ?? "").trim(),
+    resolved: false,
+    linkedFsrsCardId: card.id,
+  };
+  await db.errors.put(error);
+  return error;
 }
 
 export async function setErrorResolved(id: string, resolved: boolean) {
@@ -237,6 +280,26 @@ export async function completeDiagnostic(submission: DiagnosticSubmission) {
     }
   }
   if (changed.size) await db.syllabusNodes.bulkPut([...changed.values()]);
+
+  // Diagnostic answers also feed the same practice mastery layers as practice and mocks.
+  for (const result of summary.results) {
+    if (result.status === "UNATTEMPTED") continue;
+    const response = submission.responses[result.question.id];
+    if (!response) continue;
+    const attempt: AttemptLog = {
+      id: createId("att"),
+      questionId: result.question.id,
+      sessionId: submission.id,
+      userResponse: response,
+      isCorrect: result.isCorrect,
+      marksAwarded: result.marksAwarded,
+      timeSpentSec: Math.max(0, Math.round(submission.questionTimesSec[result.question.id] ?? 0)),
+      hintsUsed: 0,
+      timestamp: completedAt,
+    };
+    await db.attempts.put(attempt);
+    for (const nodeId of result.question.nodeIds) await refreshPracticeLayers(nodeId);
+  }
   return { session, summary };
 }
 
@@ -355,15 +418,17 @@ export async function remediateMock(mock: MockSession, questions: Question[]) {
     if (!question || alreadyLogged.has(questionId)) continue;
     const response = mock.responses[questionId];
     const result = scoreQuestion(question, response);
-    if (result.status === "CORRECT") continue;
+    if (result.status === "UNATTEMPTED" || !response) continue;
     const time = mock.questionTimesSec[questionId] ?? 0;
-    const category: ErrorCategory = result.status === "UNATTEMPTED" ? "TIME_PRESSURE" : question.type === "MCQ" ? "TRAP_OPTION" : "CONCEPT_GAP";
+    const category: ErrorCategory | undefined = result.status === "CORRECT"
+      ? undefined
+      : question.type === "MCQ" ? "TRAP_OPTION" : "CONCEPT_GAP";
     await recordPracticeAttempt({
       question,
-      response: response ?? { kind: "MCQ", optionId: null },
+      response,
       timeSpentSec: time,
       errorCategory: category,
-      reflectionNote: `From mock: ${mock.title}`,
+      reflectionNote: category ? `From mock: ${mock.title}` : undefined,
       sessionId: mock.id,
     });
     created += 1;

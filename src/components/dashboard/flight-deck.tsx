@@ -12,7 +12,7 @@ import { calculateReadiness, MASTERY_STATE_LABEL, masteryState, topicNodes } fro
 import { atRiskCards } from "@/lib/fsrs";
 import { buildMissionQueue, safeExamInstant, sectionRoiMatrix } from "@/lib/dashboard";
 import { blockElapsedSec, discardStudyBlock, finishStudyBlock, startFocusBlock, toggleStudyBlock } from "@/lib/study-actions";
-import { formatDateLabel, formatDuration, formatMinutes, toDateKey } from "@/lib/utils";
+import { formatDateLabel, formatDuration, formatMinutes, toIstDateKey } from "@/lib/utils";
 import { KIND_LABEL, SECTION_COLOR } from "@/lib/presentation";
 import { ProgressBar, Ring } from "@/components/ui/progress";
 
@@ -65,8 +65,8 @@ export function FlightDeck() {
     const roi = sectionRoiMatrix({ nodes: data.nodes, cards: data.cards, mocks: data.mocks, questions: data.questions, now: clockReady ? now : examInstant });
     const atRisk = clockReady ? atRiskCards(data.cards, now, safeExamInstant(settings)).slice(0, 5) : [];
     const activeBlock = data.blocks.find((block) => block.status === "RUNNING" || block.status === "PAUSED") ?? null;
-    const todayKey = toDateKey(clockReady ? now : examInstant);
-    const todayBlocks = data.blocks.filter((block) => (block.endedAt ?? block.startedAt).slice(0, 10) === todayKey && block.status === "COMPLETED");
+    const todayKey = toIstDateKey(clockReady ? now : examInstant);
+    const todayBlocks = data.blocks.filter((block) => toIstDateKey(block.endedAt ?? block.startedAt) === todayKey && block.status === "COMPLETED");
     const todaySeconds = todayBlocks.reduce((sum, block) => sum + block.accumulatedSec, 0);
     const topics = topicNodes(data.nodes);
     const studied = topics.filter((node) => masteryState(node) !== "UNSTARTED").length;

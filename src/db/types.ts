@@ -21,7 +21,7 @@ export interface Question {
 }
 export type UserResponse = {kind:"MCQ";optionId:string|null}|{kind:"MSQ";optionIds:string[]}|{kind:"NAT";value:string};
 export interface FSRSCard { id:string; nodeId:string; frontLatex:string; backLatex:string; cardType:"FORMULA"|"THEOREM"|"EDGE_CASE"|"MISSED_QUESTION"; stability:number; difficulty:number; elapsedDays:number; scheduledDays:number; reps:number; lapses:number; dueDate:string; lastReview:string|null }
-export interface AttemptLog { id:string; questionId:string; sessionId?:string; userResponse:UserResponse; confidence?:Confidence; isCorrect:boolean; marksAwarded:number; timeSpentSec:number; errorCategory?:ErrorCategory; timestamp:string }
+export interface AttemptLog { id:string; questionId:string; sessionId?:string; userResponse:UserResponse; confidence?:Confidence; isCorrect:boolean; marksAwarded:number; timeSpentSec:number; hintsUsed?:number; errorCategory?:ErrorCategory; timestamp:string }
 export type PaletteState = "NOT_VISITED"|"NOT_ANSWERED"|"ANSWERED"|"MARKED_FOR_REVIEW"|"ANSWERED_AND_MARKED_FOR_REVIEW";
 export interface MockSession {
  id:string; title:string; mode:"FULL"|"SECTIONAL"|"SPRINT"; slotType:"DA1"|"DA2"; questionIds:string[]; paletteStates:Record<string,PaletteState>;
@@ -32,7 +32,7 @@ export interface ErrorEntry { id:string; questionId:string; attemptId:string; ca
 export interface StudyBlock { id:string; nodeId:string|null; kind:"POMODORO"|"DEEP_WORK"; targetMinutes:25|90; startedAt:string; accumulatedSec:number; resumedAt:string|null; endedAt:string|null; status:"RUNNING"|"PAUSED"|"COMPLETED" }
 export type AIProvider = "NONE"|"GEMINI"|"OPENAI"|"ANTHROPIC"|"OLLAMA";
 export interface ProviderConfig { provider:AIProvider; model?:string; endpoint?:string; apiKey?:string }
-export interface UserSettings { id:"singleton"; productName:string; examDate:string; examSlot:"DA1"|"DA2"; dailyMinutes:number; providerConfig:ProviderConfig; theme:"DARK"|"LIGHT"|"SYSTEM"; mouseOnlyCalc:boolean; updatedAt:string }
+export interface UserSettings { id:"singleton"; productName:string; examDate:string; examSlot:"DA1"|"DA2"; dailyMinutes:number; planStartDate?:string; providerConfig:ProviderConfig; theme:"DARK"|"LIGHT"|"SYSTEM"; mouseOnlyCalc:boolean; updatedAt:string }
 export interface DiagnosticSession { id:string; mode:"QUESTIONS"|"SELF_RATING"; status:"IN_PROGRESS"|"COMPLETED"; questionIds:string[]; responses:Record<string,UserResponse>; questionTimesSec:Record<string,number>; currentIndex:number; startedAt:string; deadlineAt:string|null; completedAt:string|null; rawScore:number|null; maximumScore:number|null; sectionScores:Record<string,number>; selfRatings:Record<string,number> }
 export interface FormulaEntry { id:string; nodeId:string; sectionId:SectionId; title:string; formulaLatex:string; note:string; pinned:boolean; updatedAt:string }
 export interface StudyNote { id:string; nodeId:string; content:string; updatedAt:string }

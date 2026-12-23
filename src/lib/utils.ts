@@ -40,6 +40,15 @@ export function parseDateKey(key: string) {
   return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
 }
 
+const IST_OFFSET_MS = 330 * 60_000;
+
+/** Calendar date (YYYY-MM-DD) in IST, used for study-day bucketing regardless of device timezone. */
+export function toIstDateKey(value: Date | string) {
+  const ms = typeof value === "string" ? new Date(value).getTime() : value.getTime();
+  if (!Number.isFinite(ms)) return "";
+  return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 export function formatDateLabel(key: string, options: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) {
   return new Intl.DateTimeFormat("en-IN", options).format(parseDateKey(key));
 }

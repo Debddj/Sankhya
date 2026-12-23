@@ -3,8 +3,9 @@ import { SYLLABUS_SECTIONS } from "@/data/syllabus";
 import { AT_RISK_THRESHOLD, dueCards, projectedRetrievability } from "./fsrs";
 import { getExamInstant } from "./exam";
 import { analyzeMock } from "./mocks";
+import { currentPlanPhase } from "./planner";
 import { calculateSectionMetrics, isAssessed, MASTERED_THRESHOLD, nextRecommendedNode, nodeMastery, topicNodes } from "./readiness";
-import { formatMinutes } from "./utils";
+import { formatMinutes, toIstDateKey } from "./utils";
 
 export type MissionKind = "REPAIR" | "REVIEW" | "LEARN" | "DRILL" | "MOCK" | "CALIBRATE";
 
@@ -116,11 +117,11 @@ export function buildMissionQueue(input: DashboardInput): Mission[] {
 }
 
 function phaseForRemaining(settings: UserSettings, now: Date) {
-  const exam = safeExamInstant(settings);
-  const total = 58;
-  const days = Math.max(0, Math.ceil((exam.getTime() - now.getTime()) / 86_400_000));
-  const ratio = 1 - Math.min(1, days / total);
-  return ratio < 0.3 ? 1 : ratio < 0.65 ? 2 : ratio < 0.85 ? 3 : 4;
+  try {
+    return currentPlanPhase(settings, now);
+  } catch {
+    return 1;
+  }
 }
 
 export interface SectionRoi {
@@ -184,7 +185,10 @@ export function todayMinutes(blocks: Array<{ kind: string; minutes: number }>) {
 }
 
 export function dailyRhythmSummary(blocks: Array<{ date?: string; startedAt?: string; accumulatedSec: number }>, todayKey: string) {
-  const today = blocks.filter((block) => (block.date ?? block.startedAt?.slice(0, 10)) === todayKey);
+  const today = blocks.filter((block) => {
+    const dayKey = block.date ?? (block.startedAt ? toIstDateKey(block.startedAt) : undefined);
+    return dayKey === todayKey;
+  });
   const seconds = today.reduce((sum, block) => sum + block.accumulatedSec, 0);
   return { sessions: today.length, seconds, label: formatMinutes(seconds / 60) };
 }
